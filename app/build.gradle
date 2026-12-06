@@ -1,0 +1,74 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Release signing is optional. A debug build does not need a keystore.
+// Provide either keystore.properties (gitignored) or environment variables.
+// Environment variables win when both are set.
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+def envOrProp = { String envName, String propName ->
+    def fromEnv = System.getenv(envName)
+    if (fromEnv != null && !fromEnv.trim().isEmpty()) {
+        return fromEnv.trim()
+    }
+    def fromProp = keystoreProps.getProperty(propName)
+    if (fromProp != null && !fromProp.trim().isEmpty()) {
+        return fromProp.trim()
+    }
+    return null
+}
+
+def releaseStorePath = envOrProp('NFC_KEYSTORE_FILE', 'storeFile')
+def releaseStorePassword = envOrProp('NFC_KEYSTORE_PASSWORD', 'storePassword')
+def releaseKeyAlias = envOrProp('NFC_KEY_ALIAS', 'keyAlias')
+def releaseKeyPassword = envOrProp('NFC_KEY_PASSWORD', 'keyPassword')
+def hasReleaseSigning = releaseStorePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
+
+def releaseStoreFile = null
+if (hasReleaseSigning) {
+    def candidate = new File(releaseStorePath)
+    releaseStoreFile = candidate.absolute ? candidate : rootProject.file(releaseStorePath)
+}
+
+android {
+    namespace 'com.ash.nfcreader'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.ash.nfcreader'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            release {
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
